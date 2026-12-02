@@ -1,0 +1,96 @@
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow">
+<title>מפת כפר רתמים</title><meta name="theme-color" content="#2f6f4f">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:#f4efe3;color:#1d2b24;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+header{background:#2f6f4f;color:#fff;padding:10px 12px;display:flex;align-items:center;gap:8px}
+header h1{font-size:18px;margin:0;flex:1}
+header button{background:#ffffff26;color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:14px}
+#stats{display:flex;gap:6px;padding:6px 10px;background:#fff;font-size:13px;flex-wrap:wrap;border-bottom:1px solid #ddd}
+#stats span{padding:2px 8px;border-radius:12px;color:#fff}
+.s0{background:#8a8f8c}.s1{background:#e08a1e}.s2{background:#1f9d55}
+#tabs{display:flex;background:#fff}
+#tabs button{flex:1;padding:10px;font-size:16px;border:0;background:#fff;border-bottom:3px solid transparent}
+#tabs button.on{border-color:#2f6f4f;font-weight:700;color:#2f6f4f}
+#mapv{direction:ltr}#mapv,#listv{flex:1;overflow:auto;position:relative;-webkit-overflow-scrolling:touch}
+#listv{display:none;padding:0 0 70px}
+#mapwrap{position:relative;width:250%;direction:ltr}
+#mapwrap img{width:100%;display:block;user-select:none;-webkit-user-drag:none}
+.pin{position:absolute;transform:translate(-50%,-50%);min-width:22px;height:22px;border-radius:11px;border:2px solid #fff;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 3px;box-shadow:0 1px 4px #0006}
+.pin.sel{outline:3px solid #1565c0;z-index:5}
+#zoom{position:fixed;left:10px;bottom:90px;display:flex;flex-direction:column;gap:6px;z-index:10}
+#zoom button{width:42px;height:42px;border-radius:21px;border:0;background:#fff;font-size:24px;box-shadow:0 2px 6px #0004}
+#q{width:100%;padding:12px;font-size:17px;border:0;border-bottom:1px solid #ccc;position:sticky;top:0;background:#fff;z-index:2}
+#chips{display:flex;gap:6px;padding:8px;background:#fff;position:sticky;top:46px;z-index:2;flex-wrap:wrap}
+#chips button{border:1px solid #2f6f4f;background:#fff;color:#2f6f4f;border-radius:16px;padding:5px 11px;font-size:14px}
+#chips button.on{background:#2f6f4f;color:#fff}
+.row{display:flex;align-items:center;gap:10px;padding:11px 12px;border-bottom:1px solid #e3ddcd;background:#fff}
+.row .nm{flex:1;font-size:16px}.row small{color:#777;display:block}
+.dot{width:14px;height:14px;border-radius:7px;flex:none}
+.num{min-width:34px;text-align:center;background:#eef3ef;border-radius:8px;padding:3px;font-weight:700}
+#sheet{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -4px 18px #0005;padding:14px 16px 20px;transform:translateY(110%);transition:transform .2s;z-index:20}
+#sheet.open{transform:none}
+#sheet h2{margin:0 0 4px;font-size:20px}
+#sheet .x{position:absolute;left:12px;top:10px;border:0;background:#eee;border-radius:16px;width:32px;height:32px;font-size:18px}
+.tg{display:flex;align-items:center;gap:12px;font-size:19px;padding:12px 0;border-top:1px solid #eee}
+.tg input{width:28px;height:28px;accent-color:#1f9d55}
+#note{width:100%;font-size:16px;padding:8px;border:1px solid #ccc;border-radius:8px;margin-top:6px}
+#gate{position:fixed;inset:0;background:#2f6f4f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff;z-index:50;padding:20px;text-align:center}
+#gate input{font-size:20px;padding:12px;border-radius:10px;border:0;width:min(320px,90%);text-align:center}
+#gate button{font-size:19px;padding:12px 30px;border-radius:10px;border:0;background:#f2c14e;color:#222;font-weight:700}
+#err{color:#ffd0d0;min-height:22px}
+.leg{font-size:12px;color:#555;padding:4px 10px;background:#fffbe9}
+</style></head><body>
+<div id="gate"><div style="font-size:22px;font-weight:700">מפת כפר רתמים</div><input id="pw" type="password" placeholder="סיסמה" autocomplete="current-password"><button id="go">כניסה</button><div id="err"></div></div>
+<header><h1>מפת כפר רתמים</h1><button id="share">שתף סיכום</button></header>
+<div id="stats"></div>
+<div id="tabs"><button id="t1" class="on">מפה</button><button id="t2">רשימה</button></div>
+<div id="mapv"><div id="mapwrap"><img id="img" alt=""></div></div>
+<div id="listv"><input id="q" placeholder="חיפוש שם או מספר…" type="search"><div id="chips"></div><div id="rows"></div></div>
+<div id="zoom"><button id="zi">+</button><button id="zo">−</button></div>
+<div id="sheet"><button class="x" id="cl">✕</button><h2 id="sn"></h2><div id="sm" style="color:#666;font-size:14px"></div>
+<label class="tg"><input type="checkbox" id="cv"> ביקרתי בבית</label>
+<label class="tg"><input type="checkbox" id="ck"> קיבלו ערכה</label>
+<input id="note" placeholder="הערה (לא חובה)"></div>
+<script>
+const $=id=>document.getElementById(id);
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+let D,ST=JSON.parse(localStorage.getItem('rtm_state')||'{}'),sel=null,filter='all',zoom=3;
+async function dec(pw){const j=await (await fetch('data.json?v=1')).json();
+ const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+ const k=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(j.s),iterations:200000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
+ return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(j.i)},k,b64(j.c))));}
+async function unlock(pw,auto){try{D=await dec(pw);localStorage.setItem('rtm_pw',pw);$('gate').style.display='none';init();}catch(e){if(!auto)$('err').textContent='סיסמה שגויה';else $('gate').style.display='flex'}}
+$('go').onclick=()=>unlock($('pw').value.trim());$('pw').onkeydown=e=>{if(e.key==='Enter')$('go').click()};
+const sp=localStorage.getItem('rtm_pw');if(sp){$('gate').style.display='none';unlock(sp,true)}
+const st=id=>ST[id]||{};const lvl=id=>{const s=st(id);return s.k?2:s.v?1:0};
+const col=['#8a8f8c','#e08a1e','#1f9d55'];
+function save(){localStorage.setItem('rtm_state',JSON.stringify(ST))}
+function init(){$('img').src=D.img;$('mapwrap').style.width=(zoom*100)+'%';
+ D.people.forEach(p=>{if(p.x==null)return;const d=document.createElement('div');d.className='pin';d.id='p'+p.id;d.textContent=p.n||'?';d.style.left=p.x*100+'%';d.style.top=p.y*100+'%';d.onclick=()=>open(p.id);$('mapwrap').appendChild(d)});
+ const ch=[['all','הכל'],['no','לא ביקרתי'],['v','ביקרתי, בלי ערכה'],['k','קיבלו ערכה']];
+ ch.forEach(([k,t])=>{const b=document.createElement('button');b.textContent=t;b.dataset.k=k;b.onclick=()=>{filter=k;render()};$('chips').appendChild(b)});
+ render();$('img').onload=center;setTimeout(center,300)}
+function center(){const m=$('mapv');m.scrollLeft=0.50*m.scrollWidth-m.clientWidth/2;m.scrollTop=0.42*m.scrollHeight-m.clientHeight/2}
+function render(){const c=[0,0,0];D.people.forEach(p=>{const l=lvl(p.id);c[l]++;const e=$('p'+p.id);if(e){e.style.background=col[l];e.classList.toggle('sel',p.id===sel)}});
+ $('stats').innerHTML=`<span class="s0">לא ביקרתי: ${c[0]}</span><span class="s1">ביקרתי, בלי ערכה: ${c[1]}</span><span class="s2">קיבלו ערכה: ${c[2]}</span>`;
+ [...$('chips').children].forEach(b=>b.classList.toggle('on',b.dataset.k===filter));
+ const q=$('q').value.trim();const rows=D.people.filter(p=>{const l=lvl(p.id);if(filter==='no'&&l!==0)return 0;if(filter==='v'&&l!==1)return 0;if(filter==='k'&&l!==2)return 0;return !q||p.name.includes(q)||String(p.n)===q}).sort((a,b)=>a.name.localeCompare(b.name,'he'));
+ $('rows').innerHTML='';rows.forEach(p=>{const r=document.createElement('div');r.className='row';const l=lvl(p.id);
+ r.innerHTML=`<div class="num">${p.n||'—'}</div><div class="nm">${p.name}${p.x==null?'<small>לא מסומן על המפה</small>':''}${st(p.id).t?'<small>'+st(p.id).t.replace(/</g,'&lt;')+'</small>':''}</div><div class="dot" style="background:${col[l]}"></div>`;r.onclick=()=>open(p.id);$('rows').appendChild(r)})}
+$('q').oninput=render;
+function open(id){sel=id;const p=D.people.find(x=>x.id===id),s=st(id);$('sn').textContent=(p.n?p.n+' · ':'')+p.name;$('sm').textContent=p.x==null?'הבית לא מסומן על המפה':'';
+ $('cv').checked=!!s.v;$('ck').checked=!!s.k;$('note').value=s.t||'';$('sheet').classList.add('open');render();
+ const e=$('p'+id);if(e&&$('mapv').style.display!=='none')e.scrollIntoView({block:'center',inline:'center',behavior:'smooth'})}
+function upd(){const s=ST[sel]=ST[sel]||{};s.v=$('cv').checked;s.k=$('ck').checked;if(s.k&&!s.v){s.v=true;$('cv').checked=true}s.t=$('note').value;save();render()}
+$('cv').onchange=()=>{if(!$('cv').checked)$('ck').checked=false;upd()};$('ck').onchange=upd;$('note').oninput=upd;
+$('cl').onclick=()=>{$('sheet').classList.remove('open');sel=null;render()};
+function tab(m){$('mapv').style.display=m?'block':'none';$('zoom').style.display=m?'flex':'none';$('listv').style.display=m?'none':'block';$('t1').classList.toggle('on',m);$('t2').classList.toggle('on',!m)}
+$('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(0);
+function z(f){const m=$('mapv'),cx=(m.scrollLeft+m.clientWidth/2)/m.scrollWidth,cy=(m.scrollTop+m.clientHeight/2)/m.scrollHeight;zoom=Math.min(6,Math.max(1,zoom*f));$('mapwrap').style.width=(zoom*100)+'%';m.scrollLeft=cx*m.scrollWidth-m.clientWidth/2;m.scrollTop=cy*m.scrollHeight-m.clientHeight/2}
+$('zi').onclick=()=>z(1.4);$('zo').onclick=()=>z(1/1.4);
+$('share').onclick=()=>{const L=(l)=>D.people.filter(p=>lvl(p.id)===l).map(p=>(p.n?p.n+' ':'')+p.name).join('\n');
+ const t='קיבלו ערכה:\n'+L(2)+'\n\nביקרתי, בלי ערכה:\n'+L(1)+'\n\nלא ביקרתי: '+D.people.filter(p=>lvl(p.id)===0).length;
+ if(navigator.share)navigator.share({text:t});else{navigator.clipboard.writeText(t);alert('הסיכום הועתק')}};
+</script></body></html>
