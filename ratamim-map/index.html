@@ -75,14 +75,14 @@ header button{background:#ffffff26;color:#fff;border:0;border-radius:8px;padding
 <div class="vis" id="mmsg"></div><button class="b g" id="mclose">סגור</button></div></div>
 <div class="modal" id="msg"><div><h3 id="mh">הודעה למשפחה</h3>
 <div style="display:flex;gap:6px;margin-bottom:8px"><button class="mini" id="m1">השארנו ערכה</button><button class="mini" id="m2">עברנו ולא היה אף אחד</button></div>
-<textarea id="mt"></textarea>
-<div class="vis">ההודעה נפתחת בוואטסאפ בלי מספר, ואתה בוחר את איש הקשר בעצמך. אפשר לערוך את הטקסט לפני השליחה, והעריכה נשמרת בטלפון הזה.</div>
+<textarea id="mt"></textarea><div class="vis" id="mph" style="color:#a33"></div>
+<div class="vis">ההודעה נפתחת בוואטסאפ ישירות למספר של המשפחה. אפשר לערוך את הטקסט לפני השליחה, והעריכה נשמרת בטלפון הזה.</div>
 <button class="b wa" id="mwa">שלח בוואטסאפ</button><button class="b g" id="mcp">העתק</button><button class="b g" id="mcl">סגור</button></div></div>
 <script>
 const $=id=>document.getElementById(id);
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 let D,ST=JSON.parse(localStorage.getItem('rtm_state')||'{}'),sel=null,filter='all',zoom=3;
-async function dec(pw){const j=await (await fetch('data.json?v=1')).json();
+async function dec(pw){const j=await (await fetch('data.json?v=2')).json();
  const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
  const k=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(j.s),iterations:200000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(j.i)},k,b64(j.c))));}
@@ -137,11 +137,15 @@ const T1=p=>'שלום משפחת '+fam(p)+',\nעברנו היום אצלכם ו�
 const T2=p=>'שלום משפחת '+fam(p)+',\nעברנו היום אצלכם ולא פגשנו אף אחד. נשמח לחזור בזמן שנוח לכם, אפשר לענות כאן.\nבית חב״ד כפר רתמים';
 let mk=1;
 function fillmsg(){const p=D.people.find(x=>x.id===sel);const sv=localStorage.getItem('rtm_tpl'+mk);$('mt').value=sv?sv.replace('{שם}',fam(p)):(mk==1?T1:T2)(p);
+ {const h=p.ph||[];$('mwa').style.display=h.length>1?'none':'block';$('mwa').textContent=h.length?'שלח בוואטסאפ למשפחה':'שלח בוואטסאפ (בחירת איש קשר)';
+ $('mph').innerHTML=h.length?'':'אין מספר נייד למשפחה הזו. ייפתח וואטסאפ ותבחר איש קשר.';
+ if(h.length>1)h.forEach(x=>{const b=document.createElement('button');b.className='b wa';b.textContent='שלח בוואטסאפ ל'+x.f;b.onclick=()=>wa(x.n);$('mph').appendChild(b)})}
  $('m1').style.background=mk==1?'#d8ead9':'#fff';$('m2').style.background=mk==2?'#d8ead9':'#fff'}
 $('msgb').onclick=()=>{if(sel==null)return;fillmsg();$('msg').classList.add('open')};
 $('m1').onclick=()=>{mk=1;fillmsg()};$('m2').onclick=()=>{mk=2;fillmsg()};
 $('mt').oninput=()=>{const p=D.people.find(x=>x.id===sel);localStorage.setItem('rtm_tpl'+mk,$('mt').value.split(fam(p)).join('{שם}'))};
-$('mwa').onclick=()=>{window.open('https://wa.me/?text='+encodeURIComponent($('mt').value),'_blank')};
+const wa=n=>{const a=document.createElement('a');a.href='https://wa.me/'+n+'?text='+encodeURIComponent($('mt').value);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),500)};
+$('mwa').onclick=()=>{const p=D.people.find(x=>x.id===sel),h=(p&&p.ph)||[];wa(h.length===1?h[0].n:'')};
 $('mcp').onclick=()=>{navigator.clipboard.writeText($('mt').value);$('mcp').textContent='הועתק ✓'};
 $('mcl').onclick=()=>{$('msg').classList.remove('open');$('mcp').textContent='העתק'};
 async function outFile(name,type,bytes){const f=new File([bytes],name,{type});
