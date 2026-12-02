@@ -40,10 +40,21 @@ header button{background:#ffffff26;color:#fff;border:0;border-radius:8px;padding
 #gate input{font-size:20px;padding:12px;border-radius:10px;border:0;width:min(320px,90%);text-align:center}
 #gate button{font-size:19px;padding:12px 30px;border-radius:10px;border:0;background:#f2c14e;color:#222;font-weight:700}
 #err{color:#ffd0d0;min-height:22px}
+.mini{border:1px solid #2f6f4f;background:#fff;color:#2f6f4f;border-radius:10px;padding:8px 12px;font-size:15px}
+.vis{font-size:13px;color:#555;margin:4px 0}
+.rv{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid #eee;font-size:16px}
+.rv input[type=date]{font-size:16px;padding:6px;border:1px solid #ccc;border-radius:8px}
+#due{display:none;background:#fff3cd;color:#664d03;padding:8px 12px;font-size:15px;border-bottom:1px solid #e6d28a}
+.modal{position:fixed;inset:0;background:#0007;display:none;align-items:flex-end;justify-content:center;z-index:40}
+.modal.open{display:flex}.modal>div{background:#fff;width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:16px;max-height:90dvh;overflow:auto}
+.modal h3{margin:0 0 10px}.modal textarea{width:100%;min-height:120px;font-size:16px;padding:8px;border:1px solid #ccc;border-radius:8px;font-family:inherit}
+.modal .b{display:block;width:100%;margin:8px 0 0;padding:12px;font-size:17px;border-radius:10px;border:0;background:#2f6f4f;color:#fff}
+.modal .b.g{background:#eee;color:#222}.modal .b.wa{background:#1f9d55}
 .leg{font-size:12px;color:#555;padding:4px 10px;background:#fffbe9}
 </style></head><body>
 <div id="gate"><div style="font-size:22px;font-weight:700">מפת כפר רתמים</div><input id="pw" type="password" placeholder="סיסמה" autocomplete="current-password"><button id="go">כניסה</button><div id="err"></div></div>
-<header><h1>מפת כפר רתמים</h1><button id="share">שתף סיכום</button></header>
+<header><h1>מפת כפר רתמים</h1><button id="share">שתף סיכום</button><button id="menub">⋯ עוד</button></header>
+<div id="due"></div>
 <div id="stats"></div>
 <div id="tabs"><button id="t1" class="on">מפה</button><button id="t2">רשימה</button></div>
 <div id="mapv"><div id="mapwrap"><img id="img" alt=""></div></div>
@@ -52,7 +63,21 @@ header button{background:#ffffff26;color:#fff;border:0;border-radius:8px;padding
 <div id="sheet"><button class="x" id="cl">✕</button><h2 id="sn"></h2><div id="sm" style="color:#666;font-size:14px"></div>
 <label class="tg"><input type="checkbox" id="cv"> ביקרתי בבית</label>
 <label class="tg"><input type="checkbox" id="ck"> קיבלו ערכה</label>
+<div class="vis" id="vis"></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="mini" id="addv">➕ ביקור נוסף עכשיו</button><button class="mini" id="msgb">✉ הודעה למשפחה</button></div>
+<div class="rv"><label>לחזור בתאריך: <input type="date" id="rd"></label><button class="mini" id="ics">📅 הוסף ליומן (תזכורת)</button></div>
 <input id="note" placeholder="הערה (לא חובה)"></div>
+<div class="modal" id="menu"><div><h3>עוד</h3>
+<button class="b" id="mx">📊 ייצוא לאקסל (מי ביקרנו / מי קיבל ערכה)</button>
+<button class="b g" id="mc">🔄 העבר סימונים למכשיר אחר: העתק קוד</button>
+<button class="b g" id="mp">📥 קבל סימונים ממכשיר אחר: הדבק קוד</button>
+<textarea id="code" placeholder="כאן מדביקים קוד סימונים שהתקבל" style="min-height:70px;margin-top:8px"></textarea>
+<div class="vis" id="mmsg"></div><button class="b g" id="mclose">סגור</button></div></div>
+<div class="modal" id="msg"><div><h3 id="mh">הודעה למשפחה</h3>
+<div style="display:flex;gap:6px;margin-bottom:8px"><button class="mini" id="m1">השארנו ערכה</button><button class="mini" id="m2">עברנו ולא היה אף אחד</button></div>
+<textarea id="mt"></textarea>
+<div class="vis">ההודעה נפתחת בוואטסאפ בלי מספר, ואתה בוחר את איש הקשר בעצמך. אפשר לערוך את הטקסט לפני השליחה, והעריכה נשמרת בטלפון הזה.</div>
+<button class="b wa" id="mwa">שלח בוואטסאפ</button><button class="b g" id="mcp">העתק</button><button class="b g" id="mcl">סגור</button></div></div>
 <script>
 const $=id=>document.getElementById(id);
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -69,23 +94,27 @@ const col=['#8a8f8c','#e08a1e','#1f9d55'];
 function save(){localStorage.setItem('rtm_state',JSON.stringify(ST))}
 function init(){$('img').src=D.img;$('mapwrap').style.width=(zoom*100)+'%';
  D.people.forEach(p=>{if(p.x==null)return;const d=document.createElement('div');d.className='pin';d.id='p'+p.id;d.textContent=p.n||'?';d.style.left=p.x*100+'%';d.style.top=p.y*100+'%';d.onclick=()=>open(p.id);$('mapwrap').appendChild(d)});
- const ch=[['all','הכל'],['no','לא ביקרתי'],['v','ביקרתי, בלי ערכה'],['k','קיבלו ערכה']];
+ const ch=[['all','הכל'],['no','לא ביקרתי'],['v','ביקרתי, בלי ערכה'],['k','קיבלו ערכה'],['due','לחזור']];
  ch.forEach(([k,t])=>{const b=document.createElement('button');b.textContent=t;b.dataset.k=k;b.onclick=()=>{filter=k;render()};$('chips').appendChild(b)});
  render();$('img').onload=center;setTimeout(center,300)}
 function center(){const m=$('mapv');m.scrollLeft=0.50*m.scrollWidth-m.clientWidth/2;m.scrollTop=0.42*m.scrollHeight-m.clientHeight/2}
 function render(){const c=[0,0,0];D.people.forEach(p=>{const l=lvl(p.id);c[l]++;const e=$('p'+p.id);if(e){e.style.background=col[l];e.classList.toggle('sel',p.id===sel)}});
+ const dn=D.people.filter(p=>isDue(p.id)).length;$('due').style.display=dn?'block':'none';$('due').innerHTML=dn?`🔔 לחזור היום או באיחור: ${dn} משפחות <button class="mini" onclick="filter='due';tab(0);render()">הצג</button>`:'';
  $('stats').innerHTML=`<span class="s0">לא ביקרתי: ${c[0]}</span><span class="s1">ביקרתי, בלי ערכה: ${c[1]}</span><span class="s2">קיבלו ערכה: ${c[2]}</span>`;
  [...$('chips').children].forEach(b=>b.classList.toggle('on',b.dataset.k===filter));
- const q=$('q').value.trim();const rows=D.people.filter(p=>{const l=lvl(p.id);if(filter==='no'&&l!==0)return 0;if(filter==='v'&&l!==1)return 0;if(filter==='k'&&l!==2)return 0;return !q||p.name.includes(q)||String(p.n)===q}).sort((a,b)=>a.name.localeCompare(b.name,'he'));
+ const q=$('q').value.trim();const rows=D.people.filter(p=>{const l=lvl(p.id);if(filter==='no'&&l!==0)return 0;if(filter==='v'&&l!==1)return 0;if(filter==='k'&&l!==2)return 0;if(filter==='due'&&!isDue(p.id))return 0;return !q||p.name.includes(q)||String(p.n)===q}).sort((a,b)=>a.name.localeCompare(b.name,'he'));
  $('rows').innerHTML='';rows.forEach(p=>{const r=document.createElement('div');r.className='row';const l=lvl(p.id);
- r.innerHTML=`<div class="num">${p.n||'—'}</div><div class="nm">${p.name}${p.x==null?'<small>לא מסומן על המפה</small>':''}${st(p.id).t?'<small>'+st(p.id).t.replace(/</g,'&lt;')+'</small>':''}</div><div class="dot" style="background:${col[l]}"></div>`;r.onclick=()=>open(p.id);$('rows').appendChild(r)})}
+ r.innerHTML=`<div class="num">${p.n||'—'}</div><div class="nm">${p.name}${p.x==null?'<small>לא מסומן על המפה</small>':''}${st(p.id).r?'<small>לחזור: '+fd(st(p.id).r)+'</small>':''}${st(p.id).t?'<small>'+st(p.id).t.replace(/</g,'&lt;')+'</small>':''}</div><div class="dot" style="background:${col[l]}"></div>`;r.onclick=()=>open(p.id);$('rows').appendChild(r)})}
 $('q').oninput=render;
 function open(id){sel=id;const p=D.people.find(x=>x.id===id),s=st(id);$('sn').textContent=(p.n?p.n+' · ':'')+p.name;$('sm').textContent=p.x==null?'הבית לא מסומן על המפה':'';
- $('cv').checked=!!s.v;$('ck').checked=!!s.k;$('note').value=s.t||'';$('sheet').classList.add('open');render();
+ $('cv').checked=!!s.v;$('ck').checked=!!s.k;$('note').value=s.t||'';$('rd').value=s.r||'';showvis();$('sheet').classList.add('open');render();
  const e=$('p'+id);if(e&&$('mapv').style.display!=='none')e.scrollIntoView({block:'center',inline:'center',behavior:'smooth'})}
-function upd(){const s=ST[sel]=ST[sel]||{};s.v=$('cv').checked;s.k=$('ck').checked;if(s.k&&!s.v){s.v=true;$('cv').checked=true}s.t=$('note').value;save();render()}
-$('cv').onchange=()=>{if(!$('cv').checked)$('ck').checked=false;upd()};$('ck').onchange=upd;$('note').oninput=upd;
-$('cl').onclick=()=>{$('sheet').classList.remove('open');sel=null;render()};
+function upd(){const s=ST[sel]=ST[sel]||{};const pv=!!s.v,pk=!!s.k,now=new Date().toISOString();s.v=$('cv').checked;s.k=$('ck').checked;if(s.k&&!s.v){s.v=true;$('cv').checked=true}
+ if(s.v&&!pv&&!(s.vt&&s.vt.length))s.vt=[now];if(!s.v){s.vt=[];}
+ if(s.k&&!pk)s.kt=now;if(!s.k)s.kt=null;
+ s.t=$('note').value;s.r=$('rd').value||'';s.u=Date.now();save();render();showvis()}
+$('cv').onchange=()=>{if(!$('cv').checked)$('ck').checked=false;upd()};$('ck').onchange=upd;$('note').oninput=upd;$('rd').onchange=upd;
+$('cl').onclick=()=>{$('menu').classList.remove('open');$('sheet').classList.remove('open');sel=null;render()};
 function tab(m){$('mapv').style.display=m?'block':'none';$('zoom').style.display=m?'flex':'none';$('listv').style.display=m?'none':'block';$('t1').classList.toggle('on',m);$('t2').classList.toggle('on',!m)}
 $('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(0);
 function z(f){const m=$('mapv'),cx=(m.scrollLeft+m.clientWidth/2)/m.scrollWidth,cy=(m.scrollTop+m.clientHeight/2)/m.scrollHeight;zoom=Math.min(6,Math.max(1,zoom*f));$('mapwrap').style.width=(zoom*100)+'%';m.scrollLeft=cx*m.scrollWidth-m.clientWidth/2;m.scrollTop=cy*m.scrollHeight-m.clientHeight/2}
@@ -93,4 +122,60 @@ $('zi').onclick=()=>z(1.4);$('zo').onclick=()=>z(1/1.4);
 $('share').onclick=()=>{const L=(l)=>D.people.filter(p=>lvl(p.id)===l).map(p=>(p.n?p.n+' ':'')+p.name).join('\n');
  const t='קיבלו ערכה:\n'+L(2)+'\n\nביקרתי, בלי ערכה:\n'+L(1)+'\n\nלא ביקרתי: '+D.people.filter(p=>lvl(p.id)===0).length;
  if(navigator.share)navigator.share({text:t});else{navigator.clipboard.writeText(t);alert('הסיכום הועתק')}};
+
+// ---- v2: dates, revisit, message, export, code-sync ----
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const isDue=id=>{const s=st(id);return !!s.r&&s.r<=today()};
+const fd=r=>r.split('-').reverse().join('/');
+const ft=iso=>iso?new Date(iso).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'}):'';
+function showvis(){if(sel==null)return;const s=st(sel);let h='';
+ if(s.vt&&s.vt.length)h+='ביקורים: '+s.vt.map(ft).join(' · ');else if(s.v)h+='ביקור (בלי תאריך, סומן לפני העדכון)';
+ if(s.kt)h+='<br>ערכה: '+ft(s.kt);$('vis').innerHTML=h}
+$('addv').onclick=()=>{if(sel==null)return;const s=ST[sel]=ST[sel]||{};s.v=true;s.vt=(s.vt||[]).concat(new Date().toISOString());if(s.r&&s.r<=today())s.r='';$('cv').checked=true;$('rd').value=s.r||'';s.u=Date.now();save();render();showvis()};
+const fam=p=>p.name.split(' – ')[0].trim();
+const T1=p=>'שלום משפחת '+fam(p)+',\nעברנו היום אצלכם והשארנו ערכה ליד הדלת. שיהיה לכם חודש טוב ושמח!\nבית חב״ד כפר רתמים';
+const T2=p=>'שלום משפחת '+fam(p)+',\nעברנו היום אצלכם ולא פגשנו אף אחד. נשמח לחזור בזמן שנוח לכם, אפשר לענות כאן.\nבית חב״ד כפר רתמים';
+let mk=1;
+function fillmsg(){const p=D.people.find(x=>x.id===sel);const sv=localStorage.getItem('rtm_tpl'+mk);$('mt').value=sv?sv.replace('{שם}',fam(p)):(mk==1?T1:T2)(p);
+ $('m1').style.background=mk==1?'#d8ead9':'#fff';$('m2').style.background=mk==2?'#d8ead9':'#fff'}
+$('msgb').onclick=()=>{if(sel==null)return;fillmsg();$('msg').classList.add('open')};
+$('m1').onclick=()=>{mk=1;fillmsg()};$('m2').onclick=()=>{mk=2;fillmsg()};
+$('mt').oninput=()=>{const p=D.people.find(x=>x.id===sel);localStorage.setItem('rtm_tpl'+mk,$('mt').value.split(fam(p)).join('{שם}'))};
+$('mwa').onclick=()=>{window.open('https://wa.me/?text='+encodeURIComponent($('mt').value),'_blank')};
+$('mcp').onclick=()=>{navigator.clipboard.writeText($('mt').value);$('mcp').textContent='הועתק ✓'};
+$('mcl').onclick=()=>{$('msg').classList.remove('open');$('mcp').textContent='העתק'};
+async function outFile(name,type,bytes){const f=new File([bytes],name,{type});
+ if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),500)}
+$('ics').onclick=()=>{if(sel==null)return;const s=st(sel);if(!s.r){alert('קודם בוחרים תאריך "לחזור בתאריך"');return}const p=D.people.find(x=>x.id===sel);
+ const d=s.r.replace(/-/g,'');const e=new Date(s.r+'T12:00:00');e.setDate(e.getDate()+1);const d2=e.getFullYear()+String(e.getMonth()+1).padStart(2,'0')+String(e.getDate()).padStart(2,'0');
+ const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//ratamim//map//HE','BEGIN:VEVENT','UID:rtm-'+sel+'-'+d+'@ratamim','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z','DTSTART;VALUE=DATE:'+d,'DTEND;VALUE=DATE:'+d2,'SUMMARY:לחזור למשפחת '+fam(p),'DESCRIPTION:'+(p.n?'בית '+p.n:'')+(s.t?' - '+s.t.replace(/\n/g,' '):''),'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:לחזור למשפחת '+fam(p),'TRIGGER;RELATED=START:PT9H','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+ outFile('חזרה-'+fam(p)+'.ics','text/calendar',new TextEncoder().encode(ics))};
+// minimal xlsx writer (stored zip, no libraries)
+const CT=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc=u=>{let c=~0;for(const b of u)c=CT[(c^b)&255]^(c>>>8);return ~c>>>0};
+function zip(files){const E=new TextEncoder(),parts=[],cd=[];let off=0;const u16=n=>[n&255,n>>8&255],u32=n=>[n&255,n>>8&255,n>>16&255,n>>24&255];
+ for(const[n,t]of files){const nb=E.encode(n),d=E.encode(t),c=crc(d);
+  const h=new Uint8Array([0x50,0x4b,3,4,20,0,0,8,0,0,0,0,0,0,...u32(c),...u32(d.length),...u32(d.length),...u16(nb.length),0,0,...nb]);parts.push(h,d);
+  cd.push(new Uint8Array([0x50,0x4b,1,2,20,0,20,0,0,8,0,0,0,0,0,0,...u32(c),...u32(d.length),...u32(d.length),...u16(nb.length),0,0,0,0,0,0,0,0,0,0,0,0,...u32(off),...nb]));off+=h.length+d.length}
+ const cs=cd.reduce((a,b)=>a+b.length,0);parts.push(...cd,new Uint8Array([0x50,0x4b,5,6,0,0,0,0,...u16(files.length),...u16(files.length),...u32(cs),...u32(off),0,0]));
+ return new Blob(parts)}
+const X=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function xlsx(rows){const col=i=>String.fromCharCode(65+i);
+ const sd=rows.map((r,i)=>'<row r="'+(i+1)+'">'+r.map((v,j)=>v===''||v==null?'':typeof v==='number'?'<c r="'+col(j)+(i+1)+'"><v>'+v+'</v></c>':'<c r="'+col(j)+(i+1)+'" t="inlineStr"'+(i==0?' s="1"':'')+'><is><t>'+X(v)+'</t></is></c>').join('')+'</row>').join('');
+ const H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+ return zip([['[Content_Types].xml',H+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+ ['_rels/.rels',H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+ ['xl/workbook.xml',H+'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="משפחות" sheetId="1" r:id="rId1"/></sheets></workbook>'],
+ ['xl/_rels/workbook.xml.rels',H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+ ['xl/styles.xml',H+'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><name val="Arial"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>'],
+ ['xl/worksheets/sheet1.xml',H+'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="7" customWidth="1"/><col min="2" max="2" width="30" customWidth="1"/><col min="3" max="9" width="18" customWidth="1"/></cols><sheetData>'+sd+'</sheetData></worksheet>']])}
+function exportRows(){const R=[['מס׳','משפחה','ביקרנו','מספר ביקורים','ביקור אחרון','קיבלו ערכה','תאריך ערכה','לחזור בתאריך','הערה']];
+ const dd=iso=>iso?new Date(iso).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'}):'';
+ [...D.people].sort((a,b)=>(a.n||999)-(b.n||999)).forEach(p=>{const s=st(p.id),vt=s.vt||[];R.push([p.n||'',p.name,s.v?'כן':'לא',s.v?(vt.length||1):0,dd(vt[vt.length-1]),s.k?'כן':'לא',dd(s.kt),s.r?fd(s.r):'',s.t||''])});return R}
+$('menub').onclick=()=>{$('mmsg').textContent='';$('menu').classList.add('open')};$('mclose').onclick=()=>$('menu').classList.remove('open');
+$('mx').onclick=()=>outFile('ratamim-'+today()+'.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',xlsx(exportRows()));
+$('mc').onclick=()=>{const t='RTM1:'+btoa(unescape(encodeURIComponent(JSON.stringify(ST))));navigator.clipboard.writeText(t).then(()=>$('mmsg').textContent='הקוד הועתק. שלח אותו לעצמך בוואטסאפ והדבק במכשיר השני.',()=>{$('code').value=t;$('mmsg').textContent='העתק ידנית את הקוד מהתיבה'})};
+$('mp').onclick=()=>{try{const t=$('code').value.trim();if(!t.startsWith('RTM1:'))throw 0;const o=JSON.parse(decodeURIComponent(escape(atob(t.slice(5)))));let n=0;
+ for(const id in o){const a=ST[id],b=o[id];if(!a||(b.u||0)>(a.u||0)){ST[id]=b;n++}}save();render();showvis();$('mmsg').textContent='עודכנו '+n+' משפחות (הנתון החדש יותר מנצח)'}catch(e){$('mmsg').textContent='הקוד לא תקין'}};
 </script></body></html>
