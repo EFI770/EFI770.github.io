@@ -87,9 +87,10 @@ async function dec(pw){const j=await (await fetch('data.json?v=2')).json();
  const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
  const k=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(j.s),iterations:200000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(j.i)},k,b64(j.c))));}
-async function unlock(pw,auto){try{D=await dec(pw);localStorage.setItem('rtm_pw',pw);$('gate').style.display='none';init();}catch(e){if(!auto)$('err').textContent='סיסמה שגויה';else $('gate').style.display='flex'}}
+async function unlock(pw,auto){try{D=await dec(pw);localStorage.setItem('rtm_pw',pw);$('gate').style.display='none';if(location.hash&&(navigator.standalone||matchMedia('(display-mode: standalone)').matches))history.replaceState(null,'',location.pathname+location.search);init();}catch(e){if(!auto)$('err').textContent='סיסמה שגויה';else $('gate').style.display='flex'}}
 $('go').onclick=()=>unlock($('pw').value.trim());$('pw').onkeydown=e=>{if(e.key==='Enter')$('go').click()};
-const sp=localStorage.getItem('rtm_pw');if(sp){$('gate').style.display='none';unlock(sp,true)}
+const hp=decodeURIComponent((location.hash||'').replace(/^#&?/,'')).trim();
+const sp=hp||localStorage.getItem('rtm_pw');if(sp){$('gate').style.display='none';unlock(sp,true)}
 const st=id=>ST[id]||{};const lvl=id=>{const s=st(id);return s.k?2:s.v?1:0};
 const col=['#8a8f8c','#e08a1e','#1f9d55'];
 function save(){localStorage.setItem('rtm_state',JSON.stringify(ST))}
