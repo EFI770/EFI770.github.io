@@ -18,8 +18,10 @@ header button{background:#ffffff26;color:#fff;border:0;border-radius:8px;padding
 #listv{display:none;padding:0 0 70px}
 #mapwrap{position:relative;width:250%;direction:ltr}
 #mapwrap img{width:100%;display:block;user-select:none;-webkit-user-drag:none}
-.pin{position:absolute;transform:translate(-50%,-50%);min-width:22px;height:calc(26px*var(--s,1));border-radius:14px;border:2px solid #fff;color:#fff;font-size:calc(13px*var(--s,1));font-weight:700;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 9px;white-space:nowrap;direction:rtl;box-shadow:0 1px 5px #0007;text-shadow:0 1px 2px #0006}.pin b{background:#fff;color:#1d2b24;border-radius:9px;padding:0 5px;font-size:calc(12px*var(--s,1));text-shadow:none}
-.pin.sel{outline:3px solid #1565c0;z-index:5}
+.pin{position:absolute;left:0;top:0;margin:0;min-height:30px;min-width:35px;border-radius:15px;border:2px solid #fff;color:#fff;font:700 13px system-ui,-apple-system,"Segoe UI",Arial,sans-serif;display:flex;align-items:center;justify-content:center;gap:4px;padding:2px 7px;white-space:nowrap;direction:rtl;box-shadow:0 1px 4px #0007;text-shadow:0 1px 2px #0009;cursor:pointer}.pin b{background:#fff;color:#1d2b24;border-radius:9px;padding:0 5px;font-size:12px;text-shadow:none}
+.pin.same b{background:#fff1b8}.pin.sel,.pin:focus-visible{outline:3px solid #1565c0;z-index:5}
+#pinlinks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
+.rowmap{flex:none;white-space:nowrap;padding:7px 9px}
 #zoom{position:fixed;left:10px;bottom:90px;display:flex;flex-direction:column;gap:6px;z-index:10}
 #zoom button{width:42px;height:42px;border-radius:21px;border:0;background:#fff;font-size:24px;box-shadow:0 2px 6px #0004}
 #q{width:100%;padding:12px;font-size:17px;border:0;border-bottom:1px solid #ccc;position:sticky;top:0;background:#fff;z-index:2}
@@ -58,7 +60,7 @@ header button{background:#ffffff26;color:#fff;border:0;border-radius:8px;padding
 <div id="due"></div>
 <div id="stats"></div>
 <div id="tabs"><button id="t1" class="on">מפה</button><button id="t2">רשימה</button></div>
-<div id="mapv"><div id="mapwrap"><img id="img" alt=""></div></div>
+<div id="mapv"><div id="mapwrap"><img id="img" alt=""><svg id="pinlinks" aria-hidden="true"></svg></div></div>
 <div id="listv"><input id="q" placeholder="חיפוש שם או מספר…" type="search"><div id="chips"></div><div id="rows"></div></div>
 <div id="zoom"><button id="zi">+</button><button id="zo">−</button></div>
 <div id="sheet"><button class="x" id="cl">✕</button><h2 id="sn"></h2><div id="sm" style="color:#666;font-size:14px"></div>
@@ -92,35 +94,95 @@ $('go').onclick=()=>unlock($('pw').value.trim());$('pw').onkeydown=e=>{if(e.key=
 const hp=decodeURIComponent((location.hash||'').replace(/^#&?/,'')).trim();
 const sp=hp||localStorage.getItem('rtm_pw');if(sp){$('gate').style.display='none';unlock(sp,true)}
 const st=id=>ST[id]||{};const lvl=id=>{const s=st(id);return s.k?2:s.v?1:0};
-const col=['#8a8f8c','#e08a1e','#1f9d55'];
+const col=['#8a8f8c','#e08a1e','#1f9d55'],pinCol=['#596460','#985109','#137444'];
 function save(){localStorage.setItem('rtm_state',JSON.stringify(ST))}
-const sc=()=>$('mapwrap').style.setProperty('--s',Math.min(1,Math.max(.6,zoom/3)));
-function init(){if(innerWidth<600)zoom=5;$('img').src=D.img;$('mapwrap').style.width=(zoom*100)+'%';sc();
- D.people.forEach(p=>{if(p.x==null)return;const d=document.createElement('div');d.className='pin';d.id='p'+p.id;d.innerHTML='<b>'+(p.n||'?')+'</b><span></span>';d.lastChild.textContent=fam(p);d.style.left=p.x*100+'%';d.style.top=p.y*100+'%';d.onclick=()=>open(p.id);$('mapwrap').appendChild(d)});
+// Keep numbers readable at every zoom. Offset a pill only if it would collide;
+// the line and dot still show its original position on the map.
+const pins=[];
+let layoutFrame=0;
+function schedulePins(){cancelAnimationFrame(layoutFrame);layoutFrame=requestAnimationFrame(layoutPins)}
+function layoutPins(){
+ const map=$('mapwrap'), links=$('pinlinks'), w=map.clientWidth,h=map.clientHeight;
+ if(!w||!h||!pins.length)return;
+ const gap=5, inset=3, placed=[], fragments=document.createDocumentFragment();
+ const boxes=pins.map(({p,d})=>({p,d,bw:d.offsetWidth,bh:d.offsetHeight}));
+ const svg=(tag,attrs)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',tag);
+   for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);fragments.appendChild(e)};
+ for(const {p,d,bw,bh} of boxes){
+   const ax=p.x*w,ay=p.y*h;
+   const fit=(dx,dy)=>{
+     const x=Math.max(inset,Math.min(w-bw-inset,ax+dx-bw/2));
+     const y=Math.max(inset,Math.min(h-bh-inset,ay+dy-bh/2));
+     return placed.some(q=>x<q.x+q.w+gap&&x+bw+gap>q.x&&y<q.y+q.h+gap&&y+bh+gap>q.y)?null:{x,y,w:bw,h:bh};
+   };
+   let r=fit(0,0);
+   for(let dist=10;!r&&dist<Math.max(w,h);dist+=10){
+     const steps=Math.max(8,Math.ceil(2*Math.PI*dist/15));
+     for(let n=0;n<steps&&!r;n++){
+       const t=n*2*Math.PI/steps;
+       r=fit(Math.sin(t)*dist,-Math.cos(t)*dist);
+     }
+   }
+   if(!r){d.style.visibility='hidden';continue} // The family remains accessible in the list.
+   placed.push(r);d.style.visibility='';d.style.transform=`translate(${r.x}px,${r.y}px)`;
+   const x=Math.max(r.x,Math.min(r.x+bw,ax)),y=Math.max(r.y,Math.min(r.y+bh,ay));
+   if(Math.hypot(x-ax,y-ay)>1){
+     svg('line',{x1:ax,y1:ay,x2:x,y2:y,stroke:'#fff','stroke-width':3,'stroke-linecap':'round'});
+     svg('line',{x1:ax,y1:ay,x2:x,y2:y,stroke:'#284637','stroke-width':1.4,'stroke-linecap':'round'});
+     svg('circle',{cx:ax,cy:ay,r:3,fill:'#284637',stroke:'#fff','stroke-width':1.2});
+   }
+ }
+ links.replaceChildren(fragments);
+}
+const minZoom=()=>Math.min(5,Math.max(1,1120/Math.max(1,$('mapv').clientWidth)));
+function init(){
+ if(innerWidth<600)zoom=5;
+ const names=new Map();D.people.forEach(p=>{const name=fam(p);names.set(name,(names.get(name)||0)+1)});
+ $('mapwrap').style.width=(zoom*100)+'%';
+ D.people.forEach(p=>{
+   if(p.x==null)return;
+   const d=document.createElement('button'), num=document.createElement('b'), name=document.createElement('span');
+   d.type='button';d.className='pin';d.id='p'+p.id;d.classList.toggle('same',names.get(fam(p))>1);
+   num.textContent=p.n||'?';name.textContent=fam(p);d.setAttribute('aria-label',`${fam(p)}, מס׳ ${num.textContent}`);
+   d.append(num,name);d.onclick=()=>open(p.id);$('mapwrap').appendChild(d);pins.push({p,d});
+ });
  const ch=[['all','הכל'],['no','לא ביקרתי'],['v','ביקרתי, בלי ערכה'],['k','קיבלו ערכה'],['due','לחזור']];
  ch.forEach(([k,t])=>{const b=document.createElement('button');b.textContent=t;b.dataset.k=k;b.onclick=()=>{filter=k;render()};$('chips').appendChild(b)});
- render();$('img').onload=center;setTimeout(center,300)}
-function center(){const m=$('mapv');m.scrollLeft=0.50*m.scrollWidth-m.clientWidth/2;m.scrollTop=0.42*m.scrollHeight-m.clientHeight/2}
-function render(){const c=[0,0,0];D.people.forEach(p=>{const l=lvl(p.id);c[l]++;const e=$('p'+p.id);if(e){e.style.background=col[l];e.classList.toggle('sel',p.id===sel)}});
+ $('img').onload=()=>{layoutPins();center()};$('img').src=D.img;
+ if('ResizeObserver' in window)new ResizeObserver(schedulePins).observe($('mapwrap'));
+ else window.addEventListener('resize',schedulePins);
+ render();schedulePins();
+}
+function center(){const m=$('mapv'),map=$('mapwrap');m.scrollLeft=0.50*map.clientWidth-m.clientWidth/2;m.scrollTop=0.42*map.clientHeight-m.clientHeight/2}
+function focusPin(id){const e=$('p'+id);if(!e||!$('mapv').clientWidth)return;
+ const m=$('mapv'),r=e.getBoundingClientRect(), mr=m.getBoundingClientRect();
+ const available=Math.min(m.clientHeight,Math.max(100,innerHeight-$('sheet').offsetHeight-mr.top));
+ m.scrollTo({left:m.scrollLeft+r.left-mr.left+r.width/2-m.clientWidth/2,top:m.scrollTop+r.top-mr.top+r.height/2-available/2,behavior:'smooth'});
+}
+function render(){const c=[0,0,0];D.people.forEach(p=>{const l=lvl(p.id);c[l]++;const e=$('p'+p.id);if(e){e.style.background=pinCol[l];e.classList.toggle('sel',p.id===sel)}});
  const dn=D.people.filter(p=>isDue(p.id)).length;$('due').style.display=dn?'block':'none';$('due').innerHTML=dn?`🔔 לחזור היום או באיחור: ${dn} משפחות <button class="mini" onclick="filter='due';tab(0);render()">הצג</button>`:'';
  $('stats').innerHTML=`<span class="s0">לא ביקרתי: ${c[0]}</span><span class="s1">ביקרתי, בלי ערכה: ${c[1]}</span><span class="s2">קיבלו ערכה: ${c[2]}</span>`;
  [...$('chips').children].forEach(b=>b.classList.toggle('on',b.dataset.k===filter));
  const q=$('q').value.trim();const rows=D.people.filter(p=>{const l=lvl(p.id);if(filter==='no'&&l!==0)return 0;if(filter==='v'&&l!==1)return 0;if(filter==='k'&&l!==2)return 0;if(filter==='due'&&!isDue(p.id))return 0;return !q||p.name.includes(q)||String(p.n)===q}).sort((a,b)=>a.name.localeCompare(b.name,'he'));
  $('rows').innerHTML='';rows.forEach(p=>{const r=document.createElement('div');r.className='row';const l=lvl(p.id);
- r.innerHTML=`<div class="num">${p.n||'—'}</div><div class="nm">${p.name}${p.x==null?'<small>לא מסומן על המפה</small>':''}${st(p.id).r?'<small>לחזור: '+fd(st(p.id).r)+'</small>':''}${st(p.id).t?'<small>'+st(p.id).t.replace(/</g,'&lt;')+'</small>':''}</div><div class="dot" style="background:${col[l]}"></div>`;r.onclick=()=>open(p.id);$('rows').appendChild(r)})}
+ r.innerHTML=`<div class="num">${p.n||'—'}</div><div class="nm">${p.name}${p.x==null?'<small>לא מסומן על המפה</small>':''}${st(p.id).r?'<small>לחזור: '+fd(st(p.id).r)+'</small>':''}${st(p.id).t?'<small>'+st(p.id).t.replace(/</g,'&lt;')+'</small>':''}</div><div class="dot" style="background:${col[l]}"></div>`;r.onclick=()=>open(p.id);
+ if(p.x!=null){const b=document.createElement('button');b.type='button';b.className='mini rowmap';b.textContent='במפה';
+   b.setAttribute('aria-label',`הצג במפה את ${p.name}, מס׳ ${p.n||'?'}`);
+   b.onclick=e=>{e.stopPropagation();tab(1);layoutPins();open(p.id)};r.appendChild(b)}
+ $('rows').appendChild(r)})}
 $('q').oninput=render;
 function open(id){sel=id;const p=D.people.find(x=>x.id===id),s=st(id);$('sn').textContent=(p.n?p.n+' · ':'')+p.name;$('sm').textContent=p.x==null?'הבית לא מסומן על המפה':'';
  $('cv').checked=!!s.v;$('ck').checked=!!s.k;$('note').value=s.t||'';$('rd').value=s.r||'';showvis();$('sheet').classList.add('open');render();
- const e=$('p'+id);if(e&&$('mapv').style.display!=='none')e.scrollIntoView({block:'center',inline:'center',behavior:'smooth'})}
+ if($('mapv').clientWidth)requestAnimationFrame(()=>{if(sel===id)focusPin(id)});}
 function upd(){const s=ST[sel]=ST[sel]||{};const pv=!!s.v,pk=!!s.k,now=new Date().toISOString();s.v=$('cv').checked;s.k=$('ck').checked;if(s.k&&!s.v){s.v=true;$('cv').checked=true}
  if(s.v&&!pv&&!(s.vt&&s.vt.length))s.vt=[now];if(!s.v){s.vt=[];}
  if(s.k&&!pk)s.kt=now;if(!s.k)s.kt=null;
  s.t=$('note').value;s.r=$('rd').value||'';s.u=Date.now();save();render();showvis()}
 $('cv').onchange=()=>{if(!$('cv').checked)$('ck').checked=false;upd()};$('ck').onchange=upd;$('note').oninput=upd;$('rd').onchange=upd;
 $('cl').onclick=()=>{$('menu').classList.remove('open');$('sheet').classList.remove('open');sel=null;render()};
-function tab(m){$('mapv').style.display=m?'block':'none';$('zoom').style.display=m?'flex':'none';$('listv').style.display=m?'none':'block';$('t1').classList.toggle('on',m);$('t2').classList.toggle('on',!m)}
+function tab(m){$('mapv').style.display=m?'block':'none';$('zoom').style.display=m?'flex':'none';$('listv').style.display=m?'none':'block';$('t1').classList.toggle('on',m);$('t2').classList.toggle('on',!m);if(m)schedulePins()}
 $('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(0);
-function z(f){const m=$('mapv'),cx=(m.scrollLeft+m.clientWidth/2)/m.scrollWidth,cy=(m.scrollTop+m.clientHeight/2)/m.scrollHeight;zoom=Math.min(6,Math.max(1,zoom*f));$('mapwrap').style.width=(zoom*100)+'%';sc();m.scrollLeft=cx*m.scrollWidth-m.clientWidth/2;m.scrollTop=cy*m.scrollHeight-m.clientHeight/2}
+function z(f){const m=$('mapv'),map=$('mapwrap'),cx=(m.scrollLeft+m.clientWidth/2)/map.clientWidth,cy=(m.scrollTop+m.clientHeight/2)/map.clientHeight;zoom=Math.min(7,Math.max(minZoom(),zoom*f));map.style.width=(zoom*100)+'%';layoutPins();m.scrollLeft=cx*map.clientWidth-m.clientWidth/2;m.scrollTop=cy*map.clientHeight-m.clientHeight/2}
 $('zi').onclick=()=>z(1.4);$('zo').onclick=()=>z(1/1.4);
 $('share').onclick=()=>{const L=(l)=>D.people.filter(p=>lvl(p.id)===l).map(p=>(p.n?p.n+' ':'')+p.name).join('\n');
  const t='קיבלו ערכה:\n'+L(2)+'\n\nביקרתי, בלי ערכה:\n'+L(1)+'\n\nלא ביקרתי: '+D.people.filter(p=>lvl(p.id)===0).length;
