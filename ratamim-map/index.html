@@ -85,7 +85,7 @@ header button{background:#ffffff26;color:#fff;border:0;border-radius:8px;padding
 const $=id=>document.getElementById(id);
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 let D,ST=JSON.parse(localStorage.getItem('rtm_state')||'{}'),sel=null,filter='all',zoom=3;
-async function dec(pw){const j=await (await fetch('data.json?v=2')).json();
+async function dec(pw){const j=await (await fetch('data.json?v=3')).json();
  const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
  const k=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(j.s),iterations:200000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(j.i)},k,b64(j.c))));}
