@@ -91,7 +91,7 @@ async function dec(pw){const j=await (await fetch('data.json?v=3')).json();
  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(j.i)},k,b64(j.c))));}
 async function unlock(pw,auto){try{D=await dec(pw);localStorage.setItem('rtm_pw',pw);$('gate').style.display='none';if(location.hash&&(navigator.standalone||matchMedia('(display-mode: standalone)').matches))history.replaceState(null,'',location.pathname+location.search);init();}catch(e){if(!auto)$('err').textContent='סיסמה שגויה';else $('gate').style.display='flex'}}
 $('go').onclick=()=>unlock($('pw').value.trim());$('pw').onkeydown=e=>{if(e.key==='Enter')$('go').click()};
-const hp=decodeURIComponent((location.hash||'').replace(/^#&?/,'')).trim();
+let hp=''; if(location.hash){const fragment=location.hash.replace(/^#&?/,'');history.replaceState(null,'',location.pathname+location.search);try{hp=decodeURIComponent(fragment).trim();}catch{}}
 const sp=hp||localStorage.getItem('rtm_pw');if(sp){$('gate').style.display='none';unlock(sp,true)}
 const st=id=>ST[id]||{};const lvl=id=>{const s=st(id);return s.k?2:s.v?1:0};
 const col=['#8a8f8c','#e08a1e','#1f9d55'],pinCol=['#596460','#985109','#137444'];
